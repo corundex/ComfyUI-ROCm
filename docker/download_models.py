@@ -4,54 +4,78 @@ Smart model downloader for ComfyUI
 """
 import os
 import sys
+import time
 import yaml
 import requests
 from pathlib import Path
-from urllib.parse import urlparse
+
+ATTEMPTS = 5
 
 def log(message):
     print(f"[ComfyUI] {message}", flush=True)
 
 def download_file(url, filepath, name, min_size=0):
-    """Download file with progress bar and validation"""
+    """Download to a .part file, resuming if possible, and rename it when complete"""
     if filepath.exists():
         if filepath.stat().st_size >= min_size:
             log(f"{name} already exists, skipping")
             return True
-        else:
-            log(f"{name} exists but too small, redownloading")
-            filepath.unlink()
-    
+        log(f"{name} exists but too small, redownloading")
+        filepath.unlink()
+
     log(f"Downloading {name}...")
     log(f"URL: {url}")
     log(f"Path: {filepath}")
-    
-    # Create directory if needed
+
     filepath.parent.mkdir(parents=True, exist_ok=True)
-    
-    try:
-        response = requests.get(url, stream=True)
-        response.raise_for_status()
-        
-        with open(filepath, 'wb') as f:
-            for chunk in response.iter_content(chunk_size=8192):
-                if chunk:
-                    f.write(chunk)
-        
-        # Validate file size
-        if filepath.stat().st_size >= min_size:
+    part = filepath.with_name(filepath.name + ".part")
+
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            fetch(url, part, name)
+            size = part.stat().st_size
+            if size < min_size:
+                part.unlink()
+                raise IOError(f"file too small ({size} bytes)")
+            part.replace(filepath)
             log(f"{name} downloaded successfully")
             return True
-        else:
-            log(f"{name} download failed - file too small")
-            filepath.unlink()
-            return False
-            
-    except Exception as e:
-        log(f"{name} download failed: {e}")
-        if filepath.exists():
-            filepath.unlink()
-        return False
+        except (requests.RequestException, OSError) as e:
+            log(f"{name} attempt {attempt}/{ATTEMPTS} failed: {e}")
+            if attempt < ATTEMPTS:
+                time.sleep(5 * attempt)
+    return False
+
+def fetch(url, part, name):
+    """Fetch url into part, continuing from what is already there"""
+    done = part.stat().st_size if part.exists() else 0
+    headers = {"Accept-Encoding": "identity"}
+    if done:
+        headers["Range"] = f"bytes={done}-"
+
+    with requests.get(url, stream=True, headers=headers, timeout=(15, 60)) as response:
+        if response.status_code == 416:  # nothing left, or a stale part: start again
+            part.unlink()
+            raise IOError("cannot resume, starting again")
+        response.raise_for_status()
+        if response.status_code != 206:
+            done = 0
+        length = response.headers.get("Content-Length")
+        total = done + int(length) if length else None
+
+        if done:
+            log(f"{name}: resuming at {done / 1e9:.2f} GB")
+        last_log = time.monotonic()
+        with open(part, "ab" if done else "wb") as f:
+            for chunk in response.iter_content(chunk_size=1 << 20):
+                f.write(chunk)
+                done += len(chunk)
+                if time.monotonic() - last_log > 15:
+                    last_log = time.monotonic()
+                    log(f"{name}: {done / 1e9:.2f} GB" + (f" of {total / 1e9:.2f} GB" if total else ""))
+
+    if total is not None and done != total:
+        raise IOError(f"incomplete: {done} of {total} bytes")
 
 def load_models_config(config_path):
     """Load models configuration from YAML"""
@@ -102,7 +126,8 @@ def main():
     log(f"Model downloader starting (MODEL_DOWNLOAD={model_download})")
     
     # Create model directories
-    for subdir in ['checkpoints', 'vae', 'loras', 'upscale_models', 'controlnet', 'embeddings']:
+    for subdir in ['checkpoints', 'vae', 'loras', 'upscale_models', 'controlnet', 'embeddings',
+                   'diffusion_models', 'text_encoders']:
         Path(models_base, subdir).mkdir(parents=True, exist_ok=True)
     
     if model_download == 'none':

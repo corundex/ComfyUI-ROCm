@@ -1,13 +1,13 @@
 models:
   default:
     - name: "Stable Diffusion 1.5"
-      url: "https://huggingface.co/runwayml/stable-diffusion-v1-5/resolve/main/v1-5-pruned-emaonly.safetensors"
+      url: "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/v1-5-pruned-emaonly.safetensors"
       path: "checkpoints/v1-5-pruned-emaonly.safetensors"
       min_size: 4000000000
 
   common:
     - name: "Stable Diffusion 1.5"
-      url: "https://huggingface.co/runwayml/stable-diffusion-v1-5/resolve/main/v1-5-pruned-emaonly.safetensors"
+      url: "https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/v1-5-pruned-emaonly.safetensors"
       path: "checkpoints/v1-5-pruned-emaonly.safetensors"
       min_size: 4000000000
     - name: "SD 1.5 VAE"
@@ -77,3 +77,33 @@ models:
       url: "https://huggingface.co/XpucT/Deliberate/resolve/main/Deliberate_v2.safetensors"
       path: "checkpoints/Deliberate_v2.safetensors"
       min_size: 2000000000
+
+  # Fast, high quality, good at text in images. Apache 2.0
+  z-image:
+    - name: "Z-Image Turbo"
+      url: "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/diffusion_models/z_image_turbo_bf16.safetensors"
+      path: "diffusion_models/z_image_turbo_bf16.safetensors"
+      min_size: 12000000000
+    - name: "Qwen 3 4B text encoder"
+      url: "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/text_encoders/qwen_3_4b.safetensors"
+      path: "text_encoders/qwen_3_4b.safetensors"
+      min_size: 7900000000
+    - name: "Z-Image VAE"
+      url: "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors"
+      path: "vae/ae.safetensors"
+      min_size: 300000000
+
+  # Text to video and image to video on 16 GB cards. Apache 2.0
+  video:
+    - name: "Wan 2.2 TI2V 5B"
+      url: "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors"
+      path: "diffusion_models/wan2.2_ti2v_5B_fp16.safetensors"
+      min_size: 9900000000
+    - name: "UMT5 XXL text encoder"
+      url: "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+      path: "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors"
+      min_size: 6600000000
+    - name: "Wan 2.2 VAE"
+      url: "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/vae/wan2.2_vae.safetensors"
+      path: "vae/wan2.2_vae.safetensors"
+      min_size: 1400000000
