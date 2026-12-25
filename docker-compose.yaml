@@ -35,19 +35,14 @@ services:
 
     # Environment variables
     environment:
-      # Model download behavior: default, common, realistic, photorealistic, artistic, all, none
+      # Model set: default, common, realistic, photorealistic, artistic, z-image, video, all, none
       - MODEL_DOWNLOAD=default
-      # ROCm environment
+      # Set to 1 to enable ComfyUI-Manager
+      - ENABLE_MANAGER=0
+      # Extra ComfyUI options, for example: --reserve-vram 1
+      - COMFYUI_ARGS=
+      # Which GPU to use, if there is more than one
       - HIP_VISIBLE_DEVICES=0
-      - CUDA_VISIBLE_DEVICES=""
 
     # Restart policy
     restart: unless-stopped
-    
-    # Healthcheck
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8188/"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 120s

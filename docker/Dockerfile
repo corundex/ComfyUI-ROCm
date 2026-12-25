@@ -1,68 +1,51 @@
-# ROCm ComfyUI Dockerfile
-# Based on AMD's official ROCm PyTorch container
+# ComfyUI on AMD ROCm, based on AMD's official ROCm PyTorch image.
+ARG BASE_IMAGE=rocm/pytorch:rocm7.2.4_ubuntu24.04_py3.12_pytorch_release_2.10.0
+FROM ${BASE_IMAGE}
 
-FROM rocm/pytorch:rocm6.4.1_ubuntu24.04_py3.12_pytorch_release_2.6.0
+ARG COMFYUI_VERSION=v0.50.0
 
-# Set working directory
 WORKDIR /workspace
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-  git \
-  wget \
-  curl \
-  && apt-get clean \
+# ffmpeg, libgl1 and libglib2.0-0 are needed by many image and video custom nodes
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    ffmpeg \
+    git \
+    libgl1 \
+    libglib2.0-0 \
   && rm -rf /var/lib/apt/lists/*
 
-# Clone ComfyUI
-RUN git clone https://github.com/comfyanonymous/ComfyUI.git
+# Pinned release, so that a rebuild gives the same ComfyUI
+RUN git clone --depth 1 --branch "${COMFYUI_VERSION}" https://github.com/Comfy-Org/ComfyUI.git
 
-# Set ComfyUI as working directory
 WORKDIR /workspace/ComfyUI
 
-# Create necessary directories with separate commands
-RUN mkdir -p /workspace/ComfyUI/models/checkpoints && \
-  mkdir -p /workspace/ComfyUI/models/vae && \
-  mkdir -p /workspace/ComfyUI/models/loras && \
-  mkdir -p /workspace/ComfyUI/models/embeddings && \
-  mkdir -p /workspace/ComfyUI/models/upscale_models && \
-  mkdir -p /workspace/ComfyUI/models/controlnet && \
-  mkdir -p /workspace/ComfyUI/output && \
-  mkdir -p /workspace/ComfyUI/input && \
-  mkdir -p /workspace/ComfyUI/custom_nodes
+# ComfyUI's own requirements, with the ROCm builds from the base image locked:
+# pip fails instead of silently replacing them with CUDA builds from PyPI.
+COPY docker/rocm_guard.py docker/constraints.txt /workspace/
+RUN python /workspace/rocm_guard.py lock /workspace/rocm-lock.txt \
+  && pip install --no-cache-dir \
+      -c /workspace/rocm-lock.txt \
+      -c /workspace/constraints.txt \
+      -r requirements.txt \
+      -r manager_requirements.txt \
+  && python /workspace/rocm_guard.py check /workspace/rocm-lock.txt
 
-# Copy ROCm-tested requirements files
-COPY docker/requirements_rocm.txt /workspace/
-
-# Install Python dependencies using ROCm-compatible requirements
-# These files have been tested on real AMD hardware and filter out packages that break ROCm
-RUN pip install --no-cache-dir -r /workspace/requirements_rocm.txt
-
-# Copy startup script, models config, and sample workflow
-COPY docker/startup.sh /workspace/startup.sh
-COPY docker/download_models.py /workspace/download_models.py
-COPY docker/models.yaml /workspace/models.yaml
+COPY docker/startup.sh docker/download_models.py docker/models.yaml /workspace/
 COPY docker/sample_workflow.json /workspace/ComfyUI/
-
-# Make startup script executable
 RUN chmod +x /workspace/startup.sh
 
-# Environment variables for model download behavior
-# MODEL_DOWNLOAD options:
-#   "default"   - Download basic SD 1.5 model (default)
-#   "all"       - Download full model set (SD 1.5, SDXL, ControlNet, etc.)
-#   "realistic" - Download realistic photo models  
-#   "none"      - Skip all downloads, use existing models only
-#   Custom      - Any section name from models.conf
+# Model set to download on start: see docker/models.yaml, or "all" / "none"
 ENV MODEL_DOWNLOAD=default
+# Set to 1 to enable ComfyUI-Manager
+ENV ENABLE_MANAGER=0
+# Extra ComfyUI options, e.g. "--reserve-vram 1 --preview-method auto"
+ENV COMFYUI_ARGS=""
 
-# Expose ComfyUI port
 EXPOSE 8188
 
-# Health check to ensure ComfyUI is running
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD curl -f http://localhost:8188/ || exit 1
+# The first start can spend a long time on downloads, before the server is up
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30m --retries=3 \
+  CMD curl -fsS http://localhost:8188/api/system_stats > /dev/null || exit 1
 
-# Use smart startup script that handles model downloads
 CMD ["/workspace/startup.sh"]
-
