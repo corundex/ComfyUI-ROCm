@@ -154,9 +154,29 @@ Run with: `docker compose up -d`
 | -------------------------- | --------- | -------------------------------------------------------------- |
 | `MODEL_DOWNLOAD`           | `default` | Model set to download on start, see above                      |
 | `ENABLE_MANAGER`           | `0`       | `1` enables ComfyUI-Manager, for installing custom nodes       |
+| `ENABLE_MCP`               | `0`       | `1` starts the MCP server for AI agents, see below             |
 | `COMFYUI_ARGS`             | empty     | Extra ComfyUI options, for example `--reserve-vram 1`          |
 | `HIP_VISIBLE_DEVICES`      | not set   | Which GPU to use, for example `0`                              |
 | `HSA_OVERRIDE_GFX_VERSION` | not set   | For cards that PyTorch does not support directly, see below    |
+
+## 🤖 AI Agents (MCP)
+
+The image includes the official [Comfy MCP server](https://github.com/Comfy-Org/comfy-mcp), so that Claude, Cursor and other agents can generate images and run workflows. It is off by default. Add this to `docker run`:
+
+```bash
+  -e ENABLE_MCP=1 -e MODEL_DOWNLOAD=z-image -p 127.0.0.1:8765:8765 \
+```
+
+Then connect your agent to `http://localhost:8765/mcp`. In Claude Code:
+
+```bash
+claude mcp add --transport http comfyui http://localhost:8765/mcp
+```
+
+- **It has no login.** Everyone who can reach the port can run workflows and download files to your computer. Keep the `127.0.0.1:` part, and use an SSH tunnel from other computers: `ssh -L 8765:localhost:8765 your-server`.
+- It serves one agent at a time.
+- Images are sent back to the agent. Videos are saved in the `output` folder, and the agent only gets the path.
+- `generate_image` uses Z-Image Turbo, which is why the example downloads the `z-image` models.
 
 ## ⚡ Performance & Hardware
 
@@ -212,6 +232,8 @@ This is a community workaround that AMD does not support and that we have not te
 This project is licensed under GPL-3.0. See the [LICENSE](LICENSE) file for details.
 
 ### Third-Party Components
+- **Comfy MCP**: AGPL-3.0 or commercial - [comfy-mcp](https://github.com/Comfy-Org/comfy-mcp)
+- **Comfy CLI**: GPL-3.0 - [comfy-cli](https://github.com/Comfy-Org/comfy-cli)
 - **ComfyUI**: GPL-3.0 - [ComfyUI](https://github.com/comfyanonymous/ComfyUI)
 - **PyTorch**: BSD 3-Clause - [PyTorch](https://pytorch.org/)
 - **ROCm**: Various OSS licenses - [AMD ROCm](https://rocm.docs.amd.com/)

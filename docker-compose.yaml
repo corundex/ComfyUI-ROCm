@@ -17,6 +17,8 @@ services:
     # Port mapping
     ports:
       - "8188:8188"
+      # MCP server for AI agents, needs ENABLE_MCP=1. No login: keep it on 127.0.0.1
+      - "127.0.0.1:8765:8765"
 
     # Volume mapping to preserve models and data
     volumes:
@@ -39,6 +41,8 @@ services:
       - MODEL_DOWNLOAD=default
       # Set to 1 to enable ComfyUI-Manager
       - ENABLE_MANAGER=0
+      # Set to 1 to start the MCP server for AI agents
+      - ENABLE_MCP=0
       # Extra ComfyUI options, for example: --reserve-vram 1
       - COMFYUI_ARGS=
       # Which GPU to use, if there is more than one

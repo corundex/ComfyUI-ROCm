@@ -3,6 +3,8 @@ ARG BASE_IMAGE=rocm/pytorch:rocm7.2.4_ubuntu24.04_py3.12_pytorch_release_2.10.0
 FROM ${BASE_IMAGE}
 
 ARG COMFYUI_VERSION=v0.50.0
+ARG COMFY_MCP_VERSION=0.14.0
+ARG COMFY_CLI_VERSION=1.33.0
 
 WORKDIR /workspace
 
@@ -31,6 +33,14 @@ RUN python /workspace/rocm_guard.py lock /workspace/rocm-lock.txt \
       -r manager_requirements.txt \
   && python /workspace/rocm_guard.py check /workspace/rocm-lock.txt
 
+# Official MCP server, for AI agents. It has its own environment, so that its
+# packages cannot change the ones ComfyUI was tested with.
+RUN uv venv --python /opt/venv/bin/python /opt/mcp \
+  && uv pip install --no-cache --python /opt/mcp/bin/python \
+      "comfy-mcp==${COMFY_MCP_VERSION}" "comfy-cli==${COMFY_CLI_VERSION}" \
+  && /opt/mcp/bin/comfy --skip-prompt tracking disable \
+  && /opt/mcp/bin/comfy --skip-prompt set-default /workspace/ComfyUI
+
 COPY docker/startup.sh docker/download_models.py docker/models.yaml /workspace/
 COPY docker/sample_workflow.json /workspace/ComfyUI/
 RUN chmod +x /workspace/startup.sh
@@ -39,10 +49,12 @@ RUN chmod +x /workspace/startup.sh
 ENV MODEL_DOWNLOAD=default
 # Set to 1 to enable ComfyUI-Manager
 ENV ENABLE_MANAGER=0
+# Set to 1 to start the MCP server on port 8765. It has no login.
+ENV ENABLE_MCP=0
 # Extra ComfyUI options, e.g. "--reserve-vram 1 --preview-method auto"
 ENV COMFYUI_ARGS=""
 
-EXPOSE 8188
+EXPOSE 8188 8765
 
 # The first start can spend a long time on downloads, before the server is up
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30m --retries=3 \
