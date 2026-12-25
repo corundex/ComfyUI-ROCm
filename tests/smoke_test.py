@@ -3,6 +3,7 @@
 
 Usage: smoke_test.py [--url http://localhost:8188] [sd15] [img2img] [z-image] [video]
 Models: MODEL_DOWNLOAD=default for sd15 and img2img, z-image and video for the others.
+On 16 GB cards, video needs COMFYUI_ARGS=--disable-smart-memory.
 """
 import argparse
 import json

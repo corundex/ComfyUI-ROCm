@@ -2,26 +2,30 @@
 
 🔥 **ComfyUI with AMD ROCm support** - Run ComfyUI on AMD GPUs with optimized ROCm-compatible dependencies.
 
-[![Docker Pulls](https://img.shields.io/docker/pulls/corundex/comfyui-rocm)](https://hub.docker.com/r/corundex/comfyui-rocm) [![ROCm](https://img.shields.io/badge/ROCm-6.4+-green)](https://rocm.docs.amd.com/) [![AMD GPU](https://img.shields.io/badge/AMD-RX%206000%2B-red)](https://www.amd.com/en/products/graphics/desktops/radeon.html)
+[![Docker Pulls](https://img.shields.io/docker/pulls/corundex/comfyui-rocm)](https://hub.docker.com/r/corundex/comfyui-rocm) [![ROCm](https://img.shields.io/badge/ROCm-7.2.4-green)](https://rocm.docs.amd.com/) [![AMD GPU](https://img.shields.io/badge/AMD-RX%206000%2B%20%7C%207000%20%7C%209000-red)](https://www.amd.com/en/products/graphics/desktops/radeon.html)
 
 ![ComfyUI Interface](Screenshot.png)
 *ComfyUI running on AMD ROCm with sample workflow and generated landscape image*
 
 ## 📋 Version Information
 
-- **Base Image**: `rocm/pytorch:rocm6.4.1_ubuntu24.04_py3.12_pytorch_release_2.6.0`
-- **Python**: 3.12.10
-- **PyTorch**: 2.6.0+git684f6f2
-- **ROCm**: 6.4.43483-a187df25c
-- **ComfyUI**: v0.3.43 (e18f53c, 2025-06-27)
+- **Base Image**: `rocm/pytorch:rocm7.2.4_ubuntu24.04_py3.12_pytorch_release_2.10.0`
+- **Python**: 3.12
+- **PyTorch**: 2.10.0, with torchvision and torchaudio
+- **ROCm**: 7.2.4
+- **ComfyUI**: v0.50.0 (2026-12-23)
+
+Every Python package is pinned to the version that was tested on a real GPU ([docker/constraints.txt](docker/constraints.txt)).
 
 ## ✨ Key Features
 
 - 🎨 **Node-based AI workflow** - Visual interface for creating complex AI pipelines
-- 🔥 **AMD ROCm optimized** - Native AMD GPU acceleration with ROCm 6.4+
+- 🔥 **AMD ROCm optimized** - Native AMD GPU acceleration with ROCm 7.2.4
 - 📦 **Smart model management** - Automatic downloads with configurable model sets
 - 🧪 **Tested compatibility** - All dependencies verified on real AMD hardware
-- 🎯 **Ready to use** - Pre-configured with sample workflows
+- 🆕 **RDNA4 support** - RX 9060 and 9070 series work without workarounds
+- 🎬 **Images and video** - Model sets for Stable Diffusion, SDXL, Z-Image and Wan 2.2
+- 🎯 **Ready to use** - ComfyUI-Manager included, off by default
 - 💾 **Persistent storage** - Models and outputs preserved across restarts
 
 
@@ -41,30 +45,29 @@ docker run -d \
 
 Access ComfyUI at: **http://localhost:8188**
 
+The ComfyUI interface has no login. Do not open port 8188 to the internet; to allow only this computer, use `-p 127.0.0.1:8188:8188`.
+
 ## 📋 Requirements
 
-| Component  | Requirement                                |
-| ---------- | ------------------------------------------ |
-| **GPU**    | AMD RX 6000/7000+ series with ROCm support |
-| **VRAM**   | 8GB minimum (16GB+ recommended)            |
-| **OS**     | Linux (Ubuntu 24.04+ recommended)          |
-| **Docker** | Latest version with GPU support            |
-| **ROCm**   | Drivers 6.4+ installed on host             |
+| Component  | Requirement                                                              |
+| ---------- | ------------------------------------------------------------------------ |
+| **GPU**    | AMD RX 6800/6900, 7700 to 7900, 9060/9070 series, Ryzen AI Max. Others: see below |
+| **VRAM**   | 8GB minimum (16GB+ recommended)                                          |
+| **OS**     | Linux with the `amdgpu` driver                                           |
+| **Docker** | A recent version                                                         |
+| **Disk**   | About 32GB for the image, plus models                                    |
+
+ROCm itself is inside the image. The host only needs the GPU driver.
 
 ## 🔧 Setup Instructions
 
-### 1. Install ROCm Drivers
-```bash
-# Ubuntu/Debian
-curl -fsSL https://repo.radeon.com/rocm/rocm.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/rocm.gpg
-echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/rocm.gpg] https://repo.radeon.com/rocm/apt/6.4 jammy main" | sudo tee /etc/apt/sources.list.d/rocm.list
-sudo apt update && sudo apt install rocm-dkms
-sudo usermod -a -G render,video $USER
-```
+### 1. Install the GPU driver
 
-### 2. Verify ROCm Installation
+Many recent Linux kernels already include a working `amdgpu` driver. If yours does not support your card, install AMD's driver by following the [official instructions](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/).
+
+### 2. Check the driver
 ```bash
-rocm-smi  # Should show your AMD GPU(s)
+ls -l /dev/kfd /dev/dri   # both must exist
 ```
 
 ### 3. Run ComfyUI
@@ -82,15 +85,19 @@ docker run -d \
 
 Control model downloading with the `MODEL_DOWNLOAD` environment variable:
 
-| Mode             | Description                   | Models Included                                       |
-| ---------------- | ----------------------------- | ----------------------------------------------------- |
-| `default`        | Essential starter (4GB)       | SD 1.5                                                |
-| `common`         | Comprehensive set (~30GB)     | SD 1.5, SDXL, ControlNets, upscalers, VAE, embeddings |
-| `realistic`      | Photo-realistic models (~8GB) | Realistic Vision, DreamShaper, VAE                    |
-| `photorealistic` | SDXL realistic (~12GB)        | Juggernaut XL, RealVisXL                              |
-| `artistic`       | Creative/stylized (~2GB)      | Deliberate v2                                         |
-| `all`            | Everything (~100GB)           | All model sets combined                               |
-| `none`           | Skip downloads                | Use existing models only                              |
+| Mode             | Description                    | Models Included                                       |
+| ---------------- | ------------------------------ | ----------------------------------------------------- |
+| `default`        | Essential starter (4GB)        | SD 1.5                                                |
+| `z-image`        | Fast, good text in images (21GB) | Z-Image Turbo                                       |
+| `video`          | Text and image to video (18GB) | Wan 2.2 5B                                            |
+| `common`         | Comprehensive set (~22GB)      | SD 1.5, SDXL, ControlNets, upscalers, VAE, embeddings |
+| `realistic`      | Photo-realistic models (~7GB)  | Realistic Vision, DreamShaper, VAE                    |
+| `photorealistic` | SDXL realistic (~14GB)         | Juggernaut XL, RealVisXL                              |
+| `artistic`       | Creative/stylized (~2GB)       | Deliberate v2                                         |
+| `all`            | Everything (~84GB)             | All model sets combined                               |
+| `none`           | Skip downloads                 | Use existing models only                              |
+
+Interrupted downloads continue where they stopped on the next start.
 
 ### Usage Examples
 
@@ -100,7 +107,7 @@ docker run -d --device=/dev/kfd --device=/dev/dri --group-add=video \
   -p 8188:8188 -v ./models:/workspace/ComfyUI/models \
   corundex/comfyui-rocm:latest
 
-# All models (~100GB download)
+# All models (~84GB download)
 docker run -d --device=/dev/kfd --device=/dev/dri --group-add=video \
   -p 8188:8188 -e MODEL_DOWNLOAD=all \
   -v ./models:/workspace/ComfyUI/models \
@@ -136,11 +143,20 @@ services:
     environment:
       - MODEL_DOWNLOAD=default
       - HIP_VISIBLE_DEVICES=0
-      - CUDA_VISIBLE_DEVICES=""
     restart: unless-stopped
 ```
 
 Run with: `docker compose up -d`
+
+## ⚙️ Settings
+
+| Variable                   | Default   | Meaning                                                        |
+| -------------------------- | --------- | -------------------------------------------------------------- |
+| `MODEL_DOWNLOAD`           | `default` | Model set to download on start, see above                      |
+| `ENABLE_MANAGER`           | `0`       | `1` enables ComfyUI-Manager, for installing custom nodes       |
+| `COMFYUI_ARGS`             | empty     | Extra ComfyUI options, for example `--reserve-vram 1`          |
+| `HIP_VISIBLE_DEVICES`      | not set   | Which GPU to use, for example `0`                              |
+| `HSA_OVERRIDE_GFX_VERSION` | not set   | For cards that PyTorch does not support directly, see below    |
 
 ## ⚡ Performance & Hardware
 
@@ -148,10 +164,22 @@ Run with: `docker compose up -d`
 - **AMD Radeon RX 9060 XT** (16GB VRAM) ✅
 
 ### Performance Metrics
-- **Generation Time**: ~30-60s for 512x512 images
-- **VRAM Usage**: 4-8GB for basic operations  
-- **Model Loading**: ~30-60s first time, cached afterward
-- **Batch Processing**: Multiple images supported
+
+Measured on the RX 9060 XT 16GB, once the model is loaded:
+
+| Task                              | Time   |
+| --------------------------------- | ------ |
+| SD 1.5, 512x512, 20 steps         | 2 s    |
+| Z-Image Turbo, 1024x1024, 8 steps | 20 s   |
+| Wan 2.2 5B, 832x480, 49 frames    | 135 s, including loading, with the video setting below |
+
+The first run takes longer, because the model is loaded from disk and the GPU code is prepared.
+
+To test your own setup: `python3 tests/smoke_test.py sd15`
+
+### Video on 16GB cards
+
+Start the container with `-e COMFYUI_ARGS=--disable-smart-memory`. Without it, the video model stays in GPU memory while the frames are decoded, and Wan 2.2 stops with "HIP out of memory" at the `VAEDecode` step. Leave it out for images: it reloads the models for every run, which made Z-Image about 6 times slower in our test (116 s instead of 20 s).
 
 ### Tips
 - Mount persistent volumes to avoid re-downloading models
@@ -162,11 +190,22 @@ Run with: `docker compose up -d`
 
 | Issue                     | Solution                                                                                                           |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **Container won't start** | Check ROCm drivers: `rocm-smi`                                                                                     |
+| **Container won't start** | Check the driver: `ls /dev/kfd /dev/dri`                                                                                  |
 | **No GPU detected**       | Verify container GPU access: `docker exec comfyui-rocm python -c "import torch; print(torch.cuda.is_available())"` |
 | **Model download fails**  | Check internet connection, disk space, and logs                                                                    |
-| **Out of memory**         | Reduce batch size, use smaller models, ensure 8GB+ VRAM                                                            |
+| **Out of memory**         | Reduce batch size, use smaller models. For video, see [Video on 16GB cards](#video-on-16gb-cards)                                                            |
 | **Models not found**      | Verify downloads completed and file permissions                                                                    |
+
+### "HIP error: invalid device function"
+
+PyTorch in this image has no code for your card. It supports `gfx1030`, `gfx1100`, `gfx1101`, `gfx1150`, `gfx1151`, `gfx1200`, `gfx1201` and the Instinct cards. For close relatives, pretend to be a supported card:
+
+| Card                                     | Add to `docker run`                    |
+| ---------------------------------------- | -------------------------------------- |
+| RX 7600 series (`gfx1102`)               | `-e HSA_OVERRIDE_GFX_VERSION=11.0.0`   |
+| RX 6600 / 6700 series (`gfx1031`, `gfx1032`) | `-e HSA_OVERRIDE_GFX_VERSION=10.3.0` |
+
+This is a community workaround that AMD does not support and that we have not tested on these cards. Reports are welcome.
 
 ## 📄 License & Credits
 

@@ -93,7 +93,8 @@ models:
       path: "vae/ae.safetensors"
       min_size: 300000000
 
-  # Text to video and image to video on 16 GB cards. Apache 2.0
+  # Text to video and image to video. Apache 2.0
+  # On 16 GB cards, also set COMFYUI_ARGS=--disable-smart-memory
   video:
     - name: "Wan 2.2 TI2V 5B"
       url: "https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged/resolve/main/split_files/diffusion_models/wan2.2_ti2v_5B_fp16.safetensors"
